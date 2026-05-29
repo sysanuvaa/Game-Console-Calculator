@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pixel Calculator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="window" id="window">
+
+    <!-- TITLE BAR -->
+    <div class="titlebar" id="titlebar">
+      <span class="title">Calculator</span>
+      <div class="window-btns">
+        <button class="win-btn minimize" onclick="minimizeWindow()">−</button>
+        <button class="win-btn close" onclick="closeWindow()">✕</button>
+      </div>
+    </div>
+
+    <!-- CALCULATOR -->
+    <div class="calculator" id="calculator">
+      <img src="Game Console Calculator.PNG" class="base">
+      <div id="display" class="display">0</div>
+
+      <!-- ROW 1: 1–9 -->
+      <button class="btn btn-1" onclick="press('1', '.btn-1')"></button>
+      <button class="btn btn-2" onclick="press('2', '.btn-2')"></button>
+      <button class="btn btn-3" onclick="press('3', '.btn-3')"></button>
+      <button class="btn btn-4" onclick="press('4', '.btn-4')"></button>
+      <button class="btn btn-5" onclick="press('5', '.btn-5')"></button>
+      <button class="btn btn-6" onclick="press('6', '.btn-6')"></button>
+      <button class="btn btn-7" onclick="press('7', '.btn-7')"></button>
+      <button class="btn btn-8" onclick="press('8', '.btn-8')"></button>
+      <button class="btn btn-9" onclick="press('9', '.btn-9')"></button>
+
+      <!-- ROW 2: ops -->
+      <button class="btn btn-0"     onclick="press('0', '.btn-0')"></button>
+      <button class="btn btn-plus"  onclick="press('+', '.btn-plus')"></button>
+      <button class="btn btn-minus" onclick="press('-', '.btn-minus')"></button>
+      <button class="btn btn-mul"   onclick="press('*', '.btn-mul')"></button>
+      <button class="btn btn-div"   onclick="press('/', '.btn-div')"></button>
+      <button class="btn btn-mod"   onclick="press('%', '.btn-mod')"></button>
+      <button class="btn btn-eq"    onclick="calculate('.btn-eq')"></button>
+      <button class="btn btn-clear" onclick="clearDisplay('.btn-clear')"></button>
+    </div>
+
+  </div>
+
+  <script>
+let expression = "";
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playSound(frequency, type, duration, volume = 0.3) {
+  const ctx = getAudioCtx();
+  const oscillator = ctx.createOscillator();
+  const gainNode = ctx.createGain();
+  oscillator.connect(gainNode);
+  gainNode.connect(ctx.destination);
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
+  gainNode.gain.setValueAtTime(volume, ctx.currentTime);
+  gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+  oscillator.start(ctx.currentTime);
+  oscillator.stop(ctx.currentTime + duration);
+}
+
+function soundNumber() {
+  playSound(520, 'square', 0.08);
+}
+
+function soundOperator() {
+  playSound(380, 'square', 0.08);
+}
+
+function soundEquals() {
+  playSound(520, 'square', 0.08);
+  setTimeout(() => playSound(660, 'square', 0.08), 80);
+  setTimeout(() => playSound(780, 'square', 0.12), 160);
+}
+
+function soundClear() {
+  playSound(400, 'square', 0.08);
+  setTimeout(() => playSound(300, 'square', 0.08), 80);
+  setTimeout(() => playSound(200, 'square', 0.1), 160);
+}
+
+function soundError() {
+  playSound(150, 'sawtooth', 0.3, 0.4);
+}
+
+function updateDisplay() {
+  document.getElementById("display").innerText = expression === "" ? "0" : expression;
+}
+
+function flashButton(selector) {
+  const btn = document.querySelector(selector);
+  if (!btn) return;
+  btn.classList.add("pressed");
+  setTimeout(() => btn.classList.remove("pressed"), 150);
+}
+
+const keyMap = {
+  '1': '.btn-1', '2': '.btn-2', '3': '.btn-3',
+  '4': '.btn-4', '5': '.btn-5', '6': '.btn-6',
+  '7': '.btn-7', '8': '.btn-8', '9': '.btn-9',
+  '0': '.btn-0',
+  '+': '.btn-plus', '-': '.btn-minus',
+  '*': '.btn-mul',  '/': '.btn-div',
+  '%': '.btn-mod',  '=': '.btn-eq',
+  'Enter': '.btn-eq', 'Escape': '.btn-clear'
+};
+
+function press(value, btnClass) {
+  expression += value;
+  updateDisplay();
+  if (btnClass) flashButton(btnClass);
+  if (!isNaN(value)) soundNumber();
+  else soundOperator();
+}
+
+function calculate(btnClass) {
+  try {
+    const result = Function('"use strict"; return (' + expression + ')')();
+    expression = result.toString();
+    updateDisplay();
+    soundEquals();
+  } catch {
+    expression = "";
+    document.getElementById("display").innerText = "Error";
+    soundError();
+  }
+  if (btnClass) flashButton(btnClass);
+}
+
+function clearDisplay(btnClass) {
+  expression = "";
+  updateDisplay();
+  if (btnClass) flashButton(btnClass);
+  soundClear();
+}
+
+document.addEventListener("keydown", function(e) {
+  const key = e.key;
+  const btnClass = keyMap[key];
+  if (!isNaN(key) && key !== " ") press(key, btnClass);
+  else if (['+','-','*','/','%'].includes(key)) press(key, btnClass);
+  else if (key === 'Enter') calculate(btnClass);
+  else if (key === 'Backspace') { expression = expression.slice(0,-1); updateDisplay(); soundOperator(); }
+  else if (key === 'Escape') clearDisplay(btnClass);
+});
+
+const win = document.getElementById('window');
+const titlebar = document.getElementById('titlebar');
+let isDragging = false;
+let offsetX, offsetY;
+
+titlebar.addEventListener('mousedown', (e) => {
+  isDragging = true;
+  offsetX = e.clientX - win.getBoundingClientRect().left;
+  offsetY = e.clientY - win.getBoundingClientRect().top;
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  win.style.left = (e.clientX - offsetX) + 'px';
+  win.style.top  = (e.clientY - offsetY) + 'px';
+  win.style.transform = 'none';
+});
+
+document.addEventListener('mouseup', () => isDragging = false);
+
+function minimizeWindow() {
+  const calc = document.getElementById('calculator');
+  calc.style.display = calc.style.display === 'none' ? 'block' : 'none';
+}
+
+function closeWindow() {
+  document.getElementById('window').style.display = 'none';
+}
+  </script>
+</body>
+</html>
